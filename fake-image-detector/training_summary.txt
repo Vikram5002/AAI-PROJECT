@@ -1,7 +1,7 @@
 FINAL RESULTS SUMMARY
 ========================================
-Training Accuracy:  0.9370 (93.70%)
-Testing Accuracy:   0.5993 (59.93%)
-Training Loss:      0.4794
-Testing Loss:       1.2533
-Accuracy Gap:       0.3376 (33.76%)
+Training Accuracy:  0.8522 (85.22%)
+Testing Accuracy:   0.6580 (65.80%)
+Training Loss:      1.1337
+Testing Loss:       1.6430
+Accuracy Gap:       0.1943 (19.43%)

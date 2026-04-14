@@ -244,14 +244,15 @@ if uploaded_file is not None:
 
     with st.spinner("Generating spatial attention maps..."):
         heatmap = make_gradcam_heatmap(model, img)
-        overlay = overlay_gradcam(img, heatmap, alpha=0.4)
+        img_display = ((img + 1.0) / 2.0).astype(np.float32)
+        overlay = overlay_gradcam(img_display, heatmap, alpha=0.4)
 
     with st.container(border=True):
         gc_col1, gc_col2, gc_col3 = st.columns(3, gap="medium")
-        
+
         with gc_col1:
             st.markdown("<div class='box-title'>Original Image</div>", unsafe_allow_html=True)
-            st.image(img, use_container_width=True)
+            st.image(img_display, use_container_width=True)
         with gc_col2:
             st.markdown("<div class='box-title'>AI Attention Heatmap</div>", unsafe_allow_html=True)
             fig_hm, ax_hm = plt.subplots(figsize=(4, 4))

@@ -42,14 +42,17 @@ def load_dataset(fake_dir: str, real_dir: str) -> tuple[np.ndarray, np.ndarray]:
     fake_imgs, fake_labels = load_images_from_folder(fake_dir, label=0)
     real_imgs, real_labels = load_images_from_folder(real_dir, label=1)
 
-    X = np.array(fake_imgs + real_imgs, dtype=np.float32) / 255.0
+    X = np.array(fake_imgs + real_imgs, dtype=np.float32)
+    # MobileNetV2 SPECIFIC Preprocessing: Scales to [-1, 1] instead of [0, 1]
+    X = tf.keras.applications.mobilenet_v2.preprocess_input(X)
+    
     y = np.array(fake_labels + real_labels, dtype=np.float32)
     return X, y
 
 
-# ──────────────────────────── Augmentation ─────────────────────────
+# ──────────────────────────── Augmentation ────────────────────────────
 def augment_image(image: np.ndarray) -> np.ndarray:
-    """Apply random augmentations to a single image (values in [0, 1])."""
+    """Apply random augmentations to a single image (values in [-1, 1])."""
     img = tf.image.random_brightness(image, max_delta=0.15)
     img = tf.image.random_contrast(img, lower=0.8, upper=1.2)
     img = tf.image.random_flip_left_right(img)
@@ -128,9 +131,14 @@ def build_cnn(input_shape: tuple = (*IMG_SIZE, 3)) -> tf.keras.Model:
         tf.keras.layers.Dense(256, activation="relu", kernel_regularizer=tf.keras.regularizers.l2(0.001)),
         tf.keras.layers.BatchNormalization(),
         tf.keras.layers.Dropout(0.5),
-        
+
         # The Final Output Layer that was accidentally removed
         tf.keras.layers.Dense(1, activation="sigmoid"),
+    ])
+    return model
+
+
+def unfreeze_top_layers(model, num_layers_to_unfreeze: int = 30):
     """Unfreeze the top N layers of the base model for fine-tuning (phase 2)."""
     base_model = model.layers[0]
     base_model.trainable = True
@@ -224,16 +232,20 @@ def preprocess_single_image(image_path: str) -> np.ndarray:
 
 
 def preprocess_uploaded_image(file_bytes: bytes) -> np.ndarray:
-    """Preprocess an in-memory image (e.g. from Streamlit upload)."""
+    """Preprocess an in-memory image for MobileNetV2."""
     arr = np.frombuffer(file_bytes, np.uint8)
     img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
     img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
     img = cv2.resize(img, IMG_SIZE)
-    return img.astype(np.float32) / 255.0
+    
+    # Needs to match Training logic exactly
+    img = np.expand_dims(img, axis=0).astype(np.float32)
+    img = tf.keras.applications.mobilenet_v2.preprocess_input(img)
+    return img[0]
 
 
 def predict_image(model: tf.keras.Model, image: np.ndarray) -> tuple[str, float]:
-    """Run prediction on a preprocessed image array (H, W, 3) in [0, 1]."""
+    """Run prediction on a preprocessed image array (H, W, 3) in [-1, 1]."""
     img_batch = np.expand_dims(image, axis=0)
     prob = model.predict(img_batch, verbose=0)[0][0]
     label = CLASS_NAMES[int(prob >= 0.5)]
